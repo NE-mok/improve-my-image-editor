@@ -474,7 +474,7 @@ function say(msg,kind=""){
 /* ---------- 저장소(실패해도 동작) ---------- */
 let storeOK=true;
 function sGet(k){try{return localStorage.getItem(k)}catch(e){storeOK=false;return null}}
-function sSet(k,v){try{localStorage.setItem(k,v);return true}catch(e){storeOK=false;return false}}
+function sSet(k,v){try{localStorage.setItem(k,v);storeOK=true;return true}catch(e){storeOK=false;return false}}
 
 /* ---------- 글자 단위 분할(이모지 결합 문자 보호) ---------- */
 const seg=typeof Intl!=="undefined"&&Intl.Segmenter?new Intl.Segmenter("ko",{granularity:"grapheme"}):null;
@@ -1985,14 +1985,14 @@ function renderList(){
 const byId=id=>tpls.find(t=>t.id===id);
 function storeMsg(){$("storeNote").textContent=storeOK?`템플릿 ${tpls.length}개가 이 브라우저에 저장되어 있습니다. 새로고침해도 남습니다.`:"이 브라우저에서는 저장소를 쓸 수 없어 새로고침하면 템플릿이 사라집니다. ‘JSON 내보내기’로 보관하세요."}
 function save(next,okMsg){
-  if(!persist(next)){storeMsg();say("저장하지 못했습니다. 브라우저 저장 공간을 확인한 뒤 다시 시도하세요. 기존 템플릿은 그대로입니다.","bad");return false}
+  if(!persist(next)){say("저장하지 못했습니다. 브라우저 저장 공간을 확인한 뒤 다시 시도하세요. 기존 템플릿은 그대로입니다.","bad");return false}
   renderList();storeMsg();say(okMsg,"ok");return true
 }
 
 $("tplAdd").onclick=()=>{const name=$("tplName").value.trim()||`템플릿 ${tpls.length+1}`;
   if(name.length>40)return say("템플릿 이름은 40자까지입니다.","bad");
   if(tpls.length>=MAX_TPL)return say(`템플릿은 ${MAX_TPL}개까지 저장할 수 있습니다.`,"bad");
-  save([...tpls,fromState(name)],`‘${name}’ 템플릿을 만들었습니다.`);$("tplName").value=""};
+  if(save([...tpls,fromState(name)],`‘${name}’ 템플릿을 만들었습니다.`))$("tplName").value=""};
 function useTpl(id){const t=byId(id);if(!t)return;finishTextEditing();commit(true);st={...st,...pick(t),layers:structuredClone(t.layers)};multiSelection.clear();selectedLayer=st.layers[0]?.id??null;toUI();fontsReady().then(()=>{draw();commit(true);say(`‘${t.name}’ 템플릿을 불러왔습니다. 이전 편집은 ‘되돌리기’로 돌아갈 수 있습니다.`,"ok")})}
 function overTpl(id){const t=byId(id);if(!t)return;ask("템플릿 덮어쓰기",`‘${t.name}’을(를) 지금 편집 중인 내용으로 바꿉니다.`,"덮어쓰기",()=>{
   save(tpls.map(x=>x.id===id?{...x,...pick(st),updatedAt:Date.now()}:x),`‘${t.name}’을(를) 현재 편집 내용으로 수정했습니다.`)})}
