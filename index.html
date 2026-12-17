@@ -1862,7 +1862,12 @@ const FIELDS=["ratio","text","x","y","size","box","color","strokeColor","stroke"
 const REQUIRED=["name","ratio","text","x","y","size","color"];
 let tpls=[];
 function loadTpls(){const raw=sGet(KEY_T);if(!raw)return[];try{const d=JSON.parse(raw),r=validateAll(d);return r.errors.length?[]:r.items}catch(e){return[]}}
-function persist(next){const prev=tpls;tpls=next;if(!sSet(KEY_T,JSON.stringify({app:"memecard",version:1,templates:tpls}))&&!storeOK){/* 저장 불가: 메모리에만 */}return prev}
+function persist(next){
+  const serialized=JSON.stringify({app:"memecard",version:1,templates:next});
+  if(!sSet(KEY_T,serialized))return false;
+  tpls=next;
+  return true;
+}
 function fromState(name){return{id:uuid(),name,...pick(st),createdAt:Date.now(),updatedAt:Date.now()}}
 function pick(s){
   const o=Object.fromEntries(FIELDS.map(key=>[key,s[key]]));
@@ -1979,7 +1984,10 @@ function renderList(){
 }
 const byId=id=>tpls.find(t=>t.id===id);
 function storeMsg(){$("storeNote").textContent=storeOK?`템플릿 ${tpls.length}개가 이 브라우저에 저장되어 있습니다. 새로고침해도 남습니다.`:"이 브라우저에서는 저장소를 쓸 수 없어 새로고침하면 템플릿이 사라집니다. ‘JSON 내보내기’로 보관하세요."}
-function save(next,okMsg){persist(next);renderList();storeMsg();say(okMsg+(storeOK?"":" (저장소를 쓸 수 없어 이 창에서만 유지됩니다)"),"ok")}
+function save(next,okMsg){
+  if(!persist(next)){storeMsg();say("저장하지 못했습니다. 브라우저 저장 공간을 확인한 뒤 다시 시도하세요. 기존 템플릿은 그대로입니다.","bad");return false}
+  renderList();storeMsg();say(okMsg,"ok");return true
+}
 
 $("tplAdd").onclick=()=>{const name=$("tplName").value.trim()||`템플릿 ${tpls.length+1}`;
   if(name.length>40)return say("템플릿 이름은 40자까지입니다.","bad");
@@ -2019,7 +2027,8 @@ async function importJson(file){
   if(r.errors.length)return rej(`형식이 맞지 않는 항목이 ${r.errors.length}건 있습니다.`,r.errors);
   if(before+r.items.length>MAX_TPL)return rej(`합치면 ${MAX_TPL}개를 넘습니다.`);
   const ids=new Set(tpls.map(t=>t.id)),items=r.items.map(t=>ids.has(t.id)?{...t,id:uuid()}:(ids.add(t.id),t));
-  save([...tpls,...items],`템플릿 ${items.length}개를 가져왔습니다. 가져오기 전 ${before}개 → 후 ${before+items.length}개.`);
+  const saved=save([...tpls,...items],`템플릿 ${items.length}개를 가져왔습니다. 가져오기 전 ${before}개 → 후 ${before+items.length}개.`);
+  if(!saved)return rej("브라우저 저장소에 기록하지 못했습니다.");
   return true;
 }
 $("importFile").addEventListener("change",async e=>{await importJson(e.target.files[0]);e.target.value=""});
